@@ -32,13 +32,21 @@ jobs:
 
       - name: Extract project
         run: |
-          unzip -q Snake_Evolution_Android_Project_BuildReady.zip
+          ZIP="Snake_Evolution_Android_Project.zip"
+          test -f "$ZIP" || { echo "ZIP tidak ditemukan: $ZIP"; ls -la; exit 1; }
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          PROJECT_DIR="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs -r dirname)"
+          test -n "$PROJECT_DIR" || { echo "settings.gradle tidak ditemukan dalam ZIP"; find extracted -maxdepth 4 -type f; exit 1; }
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project ditemukan: $PROJECT_DIR"
 
       - name: Build APK
-        working-directory: SnakeEvolutionAndroid_BuildReady
         run: gradle --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: Snake-Evolution-APK
-          path: SnakeEvolutionAndroid_BuildReady/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
